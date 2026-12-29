@@ -4,11 +4,16 @@ namespace CompactRunHistory.UI;
 
 public class NDragScrollStrip : Control
 {
+    public const float DragThreshold = 8f;
+
     private const float FadeSize = 40f;
+
+    private enum Gesture { None, Pending, Horizontal, Vertical }
 
     private Control _content = null!;
     private NFadingEdgeMask _mask = null!;
-    private bool _isDragging;
+    private Gesture _gesture;
+    private Vector2 _pressPosition;
 
     private float MinX => Mathf.Min(0f, Size.X - _content.Size.X);
 
@@ -28,7 +33,8 @@ public class NDragScrollStrip : Control
             MouseFilter = MouseFilterEnum.Pass,
         };
         strip.AddChild(mask);
-        // NOTE(srvariable): A signal instead of a _GuiInput override, because Godot never calls our overrides without Godot.NET.Sdk.
+        // NOTE(srvariable): A signal instead of a _GuiInput override, because Godot never calls our overrides
+        // without Godot.NET.Sdk.
         strip.Connect(Control.SignalName.GuiInput, Callable.From<InputEvent>(strip.OnGuiInput));
         mask.Connect(Control.SignalName.Resized, Callable.From(() => strip.PanBy(0f)));
         content.Connect(Control.SignalName.Resized, Callable.From(() => strip.PanBy(0f)));
@@ -40,13 +46,31 @@ public class NDragScrollStrip : Control
     {
         if (inputEvent is InputEventMouseButton { ButtonIndex: MouseButton.Left } button)
         {
-            _isDragging = button.Pressed;
-            AcceptEvent();
+            if (button.Pressed)
+            {
+                _gesture = Gesture.Pending;
+                _pressPosition = button.GlobalPosition;
+            }
+            else
+            {
+                _gesture = Gesture.None;
+            }
         }
-        else if (inputEvent is InputEventMouseMotion motion && _isDragging)
+        else if (inputEvent is InputEventMouseMotion motion)
         {
-            PanBy(motion.Relative.X);
-            AcceptEvent();
+            if (_gesture == Gesture.Pending)
+            {
+                Vector2 delta = motion.GlobalPosition - _pressPosition;
+                if (delta.Length() > DragThreshold)
+                {
+                    _gesture = Mathf.Abs(delta.X) > Mathf.Abs(delta.Y) ? Gesture.Horizontal : Gesture.Vertical;
+                }
+            }
+            if (_gesture == Gesture.Horizontal)
+            {
+                PanBy(motion.Relative.X);
+                AcceptEvent();
+            }
         }
     }
 

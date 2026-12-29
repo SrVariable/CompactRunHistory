@@ -1,0 +1,89 @@
+using MegaCrit.Sts2.Core.Map;
+using MegaCrit.Sts2.Core.Models;
+using MegaCrit.Sts2.Core.Platform;
+using MegaCrit.Sts2.Core.Rooms;
+using MegaCrit.Sts2.Core.Runs;
+using MegaCrit.Sts2.Core.Runs.History;
+using MegaCrit.Sts2.Core.Saves;
+
+namespace CompactRunHistory.Data;
+
+public readonly record struct CompactRoom(MapPointType Point, RoomType Room, ModelId? ModelId);
+
+public sealed record CompactRun(
+    string FileName,
+    bool Win,
+    CharacterModel Character,
+    int Hp,
+    int MaxHp,
+    int? Gold,
+    float RunTime,
+    int Floor,
+    int RelicCount,
+    int CardCount,
+    int PotionSlotCount,
+    IReadOnlyList<PotionModel> Potions,
+    IReadOnlyList<CompactRoom> Path,
+    DateTime StartTime,
+    string Seed,
+    GameMode GameMode,
+    bool IsMultiplayer,
+    string BuildId)
+{
+    public static CompactRun FromHistory(string fileName, RunHistory history)
+    {
+        RunHistoryPlayer player = LocalPlayer(history);
+        CharacterModel character = SaveUtil.CharacterOrDeprecated(player.Character);
+
+        var (hp, maxHp, gold) = (character.StartingHp, character.StartingHp, character.StartingGold);
+        if (history.MapPointHistory.LastOrDefault()?.LastOrDefault() is { } lastPoint)
+        {
+            PlayerMapPointHistoryEntry stats = lastPoint.GetEntry(player.Id);
+            (hp, maxHp, gold) = (stats.CurrentHp, stats.MaxHp, stats.CurrentGold);
+        }
+
+        List<PotionModel> potions = player.Potions
+            .Select(PotionModel.FromSerializable)
+            .Take(player.MaxPotionSlotCount)
+            .ToList();
+
+        List<CompactRoom> path = history.MapPointHistory
+            .SelectMany(act => act)
+            .Where(point => point.Rooms.Count > 0)
+            .Select(ToRoom)
+            .ToList();
+
+        return new CompactRun(
+            FileName: fileName,
+            Win: history.Win,
+            Character: character,
+            Hp: hp,
+            MaxHp: maxHp,
+            Gold: history.GameMode == GameMode.Blitz ? null : gold,
+            RunTime: history.RunTime,
+            Floor: history.MapPointHistory.Sum(act => act.Count),
+            RelicCount: player.Relics.Count(),
+            CardCount: player.Deck.Count(),
+            PotionSlotCount: player.MaxPotionSlotCount,
+            Potions: potions,
+            Path: path,
+            StartTime: DateTimeOffset.FromUnixTimeSeconds(history.StartTime).LocalDateTime,
+            Seed: history.Seed,
+            GameMode: history.GameMode,
+            IsMultiplayer: history.Players.Count > 1,
+            BuildId: history.BuildId);
+    }
+
+    private static RunHistoryPlayer LocalPlayer(RunHistory history)
+    {
+        ulong localId = PlatformUtil.GetLocalPlayerId(history.PlatformType);
+        return history.Players.FirstOrDefault(p => p.Id == localId) ?? history.Players[0];
+    }
+
+    private static CompactRoom ToRoom(MapPointHistoryEntry point)
+    {
+        MapPointRoomHistoryEntry room = point.Rooms[0];
+        ModelId? modelId = point.MapPointType is MapPointType.Boss or MapPointType.Ancient ? room.ModelId : null;
+        return new CompactRoom(point.MapPointType, room.RoomType, modelId);
+    }
+}

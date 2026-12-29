@@ -8,7 +8,8 @@ public class NFadingEdgeMask : TextureRect
     private Orientation _orientation;
     private float _fadeSize;
 
-    // NOTE(srvariable): Don't use it inside another NFadingEdgeMask or any node with ClipChildren set, becasue Godot can't nest clip_children nodes and it would render blank.
+    // NOTE(srvariable): Don't use it inside another NFadingEdgeMask or any node with ClipChildren set,
+    // because Godot can't nest clip_children nodes and it would render blank.
     public static NFadingEdgeMask Create(Orientation orientation, float fadeSize)
     {
         var gradient = new Gradient
