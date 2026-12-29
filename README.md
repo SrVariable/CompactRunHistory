@@ -1,0 +1,33 @@
+# Compact Run History
+
+A Slay the Spire 2 mod that replaces the run history screen with a compact,
+scrollable list: every run on one row, so you can skim your history at a glance.
+
+![Compact Run History](docs/cover.png)
+
+## What each row shows
+
+- The character, with a green border for wins and a red one for losses.
+- HP, gold, run time and floors reached.
+- Relic and card counts, and the potions held at the end.
+- The path taken through the map, one icon per room.
+- Date, seed, game mode and game version.
+
+Click a row to open that run in the game's own run history screen. Going back
+returns you to the compact list, scrolled to the run you were looking at.
+
+The mod is visual only and does not affect gameplay.
+
+## Installation
+
+Copy `CompactRunHistory.dll` and `CompactRunHistory.json` into
+`<Slay the Spire 2>/mods/CompactRunHistory/`.
+
+## Building
+
+```sh
+dotnet build
+```
+
+The build copies the mod into the game's `mods` folder. If the game is not in
+the default Steam location, pass it with `-p:Sts2GameDir=/path/to/Slay the Spire 2`.
