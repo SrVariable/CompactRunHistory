@@ -31,3 +31,19 @@ dotnet build
 
 The build copies the mod into the game's `mods` folder. If the game is not in
 the default Steam location, pass it with `-p:Sts2GameDir=/path/to/Slay the Spire 2`.
+
+## Publishing to the Steam Workshop
+
+Needs Steam running and
+[ModUploader](https://github.com/megacrit/sts2-mod-uploader) on `PATH` (or
+pointed to with `MOD_UPLOADER`).
+
+```sh
+scripts/steam-upload.sh               # build, stage into steam/content and upload
+scripts/steam-upload.sh --stage-only  # build and stage, without uploading
+scripts/steam-upload.sh --status      # review status of the last upload
+```
+
+The Workshop page is set by `steam/workshop.json` and `steam/description.txt`,
+and its preview image is `docs/cover.png`. The first upload creates
+`steam/mod_id.txt`: commit it, so later uploads update the same item.

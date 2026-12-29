@@ -1,0 +1,14 @@
+Replaces the run history screen with a compact, scrollable list: every run on one row, so you can skim your history at a glance.
+
+Each row shows:
+[list]
+[*] The character, with a green border for wins and a red one for losses
+[*] HP, gold, run time and floors reached
+[*] Relic and card counts, and the potions held at the end
+[*] The path taken through the map, one icon per room
+[*] Date, seed, game mode and game version
+[/list]
+
+Click a row to open that run in the game's own run history screen. Going back returns you to the compact list, scrolled to the run you were looking at.
+
+Visual only: it does not affect gameplay.

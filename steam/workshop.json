@@ -1,0 +1,8 @@
+{
+  "title": "Compact Run History",
+  "visibility": "public",
+  "changeNote": "v0.1.0 - Initial release",
+  "tags": ["qol"],
+  "dependencies": [],
+  "contentDescriptors": []
+}
