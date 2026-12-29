@@ -6,6 +6,5 @@ obj/
 .vs/
 
 steam/content/
-steam/image.png
 steam/uploaded_content.txt
 mod-uploader.log

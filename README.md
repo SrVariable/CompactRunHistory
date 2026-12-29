@@ -45,5 +45,5 @@ scripts/steam-upload.sh --status      # review status of the last upload
 ```
 
 The Workshop page is set by `steam/workshop.json` and `steam/description.txt`,
-and its preview image is `docs/cover.png`. The first upload creates
+and its preview image is `steam/image.png`. The first upload creates
 `steam/mod_id.txt`: commit it, so later uploads update the same item.

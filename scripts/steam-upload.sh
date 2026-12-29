@@ -43,10 +43,8 @@ else
 	dotnet build "$REPO_ROOT" -c Release
 fi
 
-# The README cover doubles as the Workshop preview, so there is only one copy of the image in the repo.
-cp "$REPO_ROOT/docs/cover.png" "$STEAM_DIR/image.png"
 if [ "$(wc -c < "$STEAM_DIR/image.png")" -ge 1048576 ]; then
-	echo "Error: docs/cover.png must be under 1 MB for the Workshop." >&2
+	echo "Error: steam/image.png must be under 1 MB for the Workshop." >&2
 	exit 1
 fi
 
