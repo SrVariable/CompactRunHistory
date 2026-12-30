@@ -10,29 +10,18 @@ namespace CompactRunHistory.Data;
 
 public readonly record struct CompactRoom(MapPointType Point, RoomType Room, ModelId? ModelId);
 
-public sealed record CompactRun(
-    string FileName,
-    bool Win,
-    CharacterModel Character,
+public sealed record CompactPlayer(
+    RunHistoryPlayer Player,
     int Hp,
     int MaxHp,
     int? Gold,
-    float RunTime,
-    int Floor,
     int RelicCount,
     int CardCount,
     int PotionSlotCount,
-    IReadOnlyList<PotionModel> Potions,
-    IReadOnlyList<CompactRoom> Path,
-    DateTime StartTime,
-    string Seed,
-    GameMode GameMode,
-    bool IsMultiplayer,
-    string BuildId)
+    IReadOnlyList<PotionModel> Potions)
 {
-    public static CompactRun FromHistory(string fileName, RunHistory history)
+    public static CompactPlayer FromHistory(RunHistory history, RunHistoryPlayer player)
     {
-        RunHistoryPlayer player = LocalPlayer(history);
         CharacterModel character = SaveUtil.CharacterOrDeprecated(player.Character);
 
         var (hp, maxHp, gold) = (character.StartingHp, character.StartingHp, character.StartingGold);
@@ -47,6 +36,42 @@ public sealed record CompactRun(
             .Take(player.MaxPotionSlotCount)
             .ToList();
 
+        return new CompactPlayer(
+            Player: player,
+            Hp: hp,
+            MaxHp: maxHp,
+            Gold: history.GameMode == GameMode.Blitz ? null : gold,
+            RelicCount: player.Relics.Count(),
+            CardCount: player.Deck.Count(),
+            PotionSlotCount: player.MaxPotionSlotCount,
+            Potions: potions);
+    }
+}
+
+public sealed record CompactRun(
+    string FileName,
+    bool Win,
+    RunHistory History,
+    IReadOnlyList<CompactPlayer> Players,
+    float RunTime,
+    int Floor,
+    IReadOnlyList<CompactRoom> Path,
+    DateTime StartTime,
+    string Seed,
+    GameMode GameMode,
+    string BuildId)
+{
+    public bool IsMultiplayer => Players.Count > 1;
+
+    public static CompactRun FromHistory(string fileName, RunHistory history)
+    {
+        RunHistoryPlayer local = LocalPlayer(history);
+        List<CompactPlayer> players = history.Players
+            .Where(p => p != local)
+            .Prepend(local)
+            .Select(p => CompactPlayer.FromHistory(history, p))
+            .ToList();
+
         List<CompactRoom> path = history.MapPointHistory
             .SelectMany(act => act)
             .Where(point => point.Rooms.Count > 0)
@@ -56,21 +81,14 @@ public sealed record CompactRun(
         return new CompactRun(
             FileName: fileName,
             Win: history.Win,
-            Character: character,
-            Hp: hp,
-            MaxHp: maxHp,
-            Gold: history.GameMode == GameMode.Blitz ? null : gold,
+            History: history,
+            Players: players,
             RunTime: history.RunTime,
             Floor: history.MapPointHistory.Sum(act => act.Count),
-            RelicCount: player.Relics.Count(),
-            CardCount: player.Deck.Count(),
-            PotionSlotCount: player.MaxPotionSlotCount,
-            Potions: potions,
             Path: path,
             StartTime: DateTimeOffset.FromUnixTimeSeconds(history.StartTime).LocalDateTime,
             Seed: history.Seed,
             GameMode: history.GameMode,
-            IsMultiplayer: history.Players.Count > 1,
             BuildId: history.BuildId);
     }
 

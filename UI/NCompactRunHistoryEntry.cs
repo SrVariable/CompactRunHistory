@@ -6,6 +6,7 @@ using MegaCrit.Sts2.Core.Assets;
 using MegaCrit.Sts2.Core.Helpers;
 using MegaCrit.Sts2.Core.Localization;
 using MegaCrit.Sts2.Core.Nodes.GodotExtensions;
+using MegaCrit.Sts2.Core.Nodes.Screens.RunHistoryScreen;
 using MegaCrit.Sts2.Core.Runs;
 
 namespace CompactRunHistory.UI;
@@ -17,6 +18,18 @@ public class NCompactRunHistoryEntry : NButton
     private const string TimerPath = "res://images/atlases/ui_atlas.sprites/top_bar/timer_icon.tres";
     private const string FloorPath = "res://images/atlases/ui_atlas.sprites/top_bar/top_bar_floor.tres";
     private const string PotionSlotPath = "res://images/packed/potions/potion_placeholder.png";
+
+    private const float PortraitScale = 0.8f;
+    private const float PortraitMargin = 8;
+    private const float OtherPortraitScale = 0.7f;
+
+    private static readonly Vector2[][] PortraitLayouts =
+    [
+        [new(0, 0)],
+        [new(0, 0), new(-0.8f, 0)],
+        [new(0, 0.2f), new(-0.65f, -0.1f), new(0.65f, -0.1f)],
+        [new(0, 0.3f), new(-0.65f, 0), new(0.65f, 0), new(0, -0.5f)],
+    ];
 
     private const int FontSize = 22;
     private const int MetaFontSize = 17;
@@ -43,6 +56,9 @@ public class NCompactRunHistoryEntry : NButton
     private static readonly LocString TimeFormat = new("run_history", "INFO.TIME_FORMAT");
 
     private PanelContainer _panel = null!;
+    private CompactRun _run = null!;
+    private Control _stats = null!;
+    private Control _counts = null!;
     private StyleBoxFlat _style = null!;
     private Tween? _hoverTween;
 
@@ -86,7 +102,7 @@ public class NCompactRunHistoryEntry : NButton
         mainHbox.AddThemeConstantOverride("separation", 24);
         entry._panel.AddChild(mainHbox);
 
-        mainHbox.AddChild(CreateIcon(run.Character.IconTexture, 96));
+        mainHbox.AddChild(CreatePortrait(run, entry.ShowPlayer));
 
         var middle = new VBoxContainer
         {
@@ -96,31 +112,11 @@ public class NCompactRunHistoryEntry : NButton
         middle.AddThemeConstantOverride("separation", 10);
         mainHbox.AddChild(middle);
 
-        var stats = new HBoxContainer();
-        stats.AddThemeConstantOverride("separation", 28);
-        stats.AddChild(CreateStat(HeartPath, $"{run.Hp}/{run.MaxHp}", HpSample, HpColor));
-        if (run.Gold is { } gold)
-        {
-            stats.AddChild(CreateStat(GoldPath, $"{gold}", GoldSample, StsColors.gold));
-        }
-        string timeSample = TimeFormatting.Format(TimeSampleSeconds);
-        stats.AddChild(CreateStat(TimerPath, TimeFormatting.Format(run.RunTime), timeSample, StsColors.gold));
-        stats.AddChild(CreateStat(FloorPath, $"{run.Floor}", FloorSample, FloorColor));
-        middle.AddChild(stats);
-
-        var counts = new HBoxContainer();
-        counts.AddThemeConstantOverride("separation", 36);
-        counts.AddChild(CreateLabel(CountText("RELIC_HISTORY.header", "totalRelics", run.RelicCount), StsColors.gold));
-        counts.AddChild(CreateLabel(CountText("DECK_HISTORY.header", "totalCards", run.CardCount), StsColors.gold));
-
-        var potions = new HBoxContainer();
-        potions.AddThemeConstantOverride("separation", 4);
-        for (var i = 0; i < run.PotionSlotCount; i++)
-        {
-            potions.AddChild(CreatePotionSlot(i < run.Potions.Count ? run.Potions[i].Image : null));
-        }
-        counts.AddChild(potions);
-        middle.AddChild(counts);
+        entry._run = run;
+        entry._stats = CreateStats(run, run.Players[0]);
+        middle.AddChild(entry._stats);
+        entry._counts = CreateCounts(run.Players[0]);
+        middle.AddChild(entry._counts);
 
         var path = new HBoxContainer();
         path.AddThemeConstantOverride("separation", 2);
@@ -156,6 +152,55 @@ public class NCompactRunHistoryEntry : NButton
     {
         ConnectSignals();
         FitPanel();
+    }
+
+    private void ShowPlayer(CompactPlayer player)
+    {
+        _stats = Swap(_stats, CreateStats(_run, player));
+        _counts = Swap(_counts, CreateCounts(player));
+    }
+
+    private static Control Swap(Control old, Control replacement)
+    {
+        Node parent = old.GetParent();
+        int index = old.GetIndex();
+        parent.RemoveChild(old);
+        old.QueueFree();
+        parent.AddChild(replacement);
+        parent.MoveChild(replacement, index);
+        return replacement;
+    }
+
+    private static HBoxContainer CreateStats(CompactRun run, CompactPlayer player)
+    {
+        var stats = new HBoxContainer();
+        stats.AddThemeConstantOverride("separation", 28);
+        stats.AddChild(CreateStat(HeartPath, $"{player.Hp}/{player.MaxHp}", HpSample, HpColor));
+        if (player.Gold is { } gold)
+        {
+            stats.AddChild(CreateStat(GoldPath, $"{gold}", GoldSample, StsColors.gold));
+        }
+        string timeSample = TimeFormatting.Format(TimeSampleSeconds);
+        stats.AddChild(CreateStat(TimerPath, TimeFormatting.Format(run.RunTime), timeSample, StsColors.gold));
+        stats.AddChild(CreateStat(FloorPath, $"{run.Floor}", FloorSample, FloorColor));
+        return stats;
+    }
+
+    private static HBoxContainer CreateCounts(CompactPlayer player)
+    {
+        var counts = new HBoxContainer();
+        counts.AddThemeConstantOverride("separation", 36);
+        counts.AddChild(CreateLabel(CountText("RELIC_HISTORY.header", "totalRelics", player.RelicCount), StsColors.gold));
+        counts.AddChild(CreateLabel(CountText("DECK_HISTORY.header", "totalCards", player.CardCount), StsColors.gold));
+
+        var potions = new HBoxContainer();
+        potions.AddThemeConstantOverride("separation", 4);
+        for (var i = 0; i < player.PotionSlotCount; i++)
+        {
+            potions.AddChild(CreatePotionSlot(i < player.Potions.Count ? player.Potions[i].Image : null));
+        }
+        counts.AddChild(potions);
+        return counts;
     }
 
     private void FitPanel() => CustomMinimumSize = _panel.GetCombinedMinimumSize();
@@ -254,6 +299,101 @@ public class NCompactRunHistoryEntry : NButton
             _ => "GAME_MODE.unknown",
         }));
         return text.GetFormattedText();
+    }
+
+    private static Control CreatePortrait(CompactRun run, Action<CompactPlayer> showPlayer)
+    {
+        var box = new Control
+        {
+            SizeFlagsVertical = SizeFlags.ShrinkCenter,
+            MouseFilter = MouseFilterEnum.Pass,
+        };
+
+        List<CompactPlayer> players = run.Players.Take(PortraitLayouts.Length).ToList();
+        Vector2[] layout = PortraitLayouts[players.Count - 1];
+
+        List<NRunHistoryPlayerIcon> portraits = players
+            .Select((_, i) =>
+            {
+                var portrait = PreloadManager.Cache.GetScene(NRunHistoryPlayerIcon.scenePath).Instantiate<NRunHistoryPlayerIcon>();
+                portrait.Scale = Vector2.One * (i == 0 ? PortraitScale : OtherPortraitScale);
+                return portrait;
+            })
+            .ToList();
+
+        // NOTE(srvariable): Later children draw on top, so they go in reverse player order with the selected one moved last.
+        void BringToFront(NRunHistoryPlayerIcon selected)
+        {
+            for (int i = 0; i < portraits.Count; i++)
+            {
+                box.MoveChild(portraits[i], portraits.Count - 1 - i);
+            }
+            box.MoveChild(selected, portraits.Count - 1);
+        }
+
+        for (int i = portraits.Count - 1; i >= 0; i--)
+        {
+            box.AddChild(portraits[i]);
+        }
+
+        NRunHistoryPlayerIcon selected = portraits[0];
+        foreach (NRunHistoryPlayerIcon portrait in portraits)
+        {
+            portrait.Connect(NClickableControl.SignalName.Released, Callable.From<NRunHistoryPlayerIcon>(clicked =>
+            {
+                if (clicked == selected)
+                {
+                    return;
+                }
+                selected.Deselect();
+                selected.Scale = Vector2.One * OtherPortraitScale;
+                clicked.Select();
+                clicked.Scale = Vector2.One * PortraitScale;
+                selected = clicked;
+                BringToFront(clicked);
+                showPlayer(players[portraits.IndexOf(clicked)]);
+            }));
+        }
+
+        box.Ready += () =>
+        {
+            for (int i = 0; i < portraits.Count; i++)
+            {
+                portraits[i].LoadRun(players[i].Player, run.History);
+            }
+            portraits[0].Select();
+
+            Vector2 size = portraits[0].Size;
+            // NOTE(srvariable): Every row reserves the space of the widest layout, so the columns after the portrait line up across rows.
+            Vector2 boxSize = PortraitLayouts
+                .Select(l => PortraitBounds(l, size).Size)
+                .Aggregate((a, b) => new Vector2(Mathf.Max(a.X, b.X), Mathf.Max(a.Y, b.Y)));
+            box.CustomMinimumSize = boxSize + new Vector2(2 * PortraitMargin, 0);
+
+            Rect2 bounds = PortraitBounds(layout, size);
+            Vector2 origin = new Vector2(PortraitMargin, 0) + (boxSize - bounds.Size) / 2 - bounds.Position;
+            for (int i = 0; i < portraits.Count; i++)
+            {
+                // NOTE(srvariable): Scaling around the center lets a portrait grow or shrink on selection without leaving its slot.
+                portraits[i].PivotOffset = size / 2;
+                portraits[i].Position = origin + PortraitCenter(layout, i, size) - size / 2;
+            }
+        };
+        return box;
+    }
+
+    private static Vector2 PortraitCenter(Vector2[] layout, int index, Vector2 size) => layout[index] * size * PortraitScale;
+
+    // NOTE(srvariable): Every slot is measured at the selected size, because any player can be selected and grow in place.
+    private static Rect2 PortraitBounds(Vector2[] layout, Vector2 size)
+    {
+        Vector2 drawn = size * PortraitScale;
+        Rect2 bounds = new(PortraitCenter(layout, 0, size) - drawn / 2, drawn);
+        for (int i = 1; i < layout.Length; i++)
+        {
+            bounds = bounds.Merge(new Rect2(PortraitCenter(layout, i, size) - drawn / 2, drawn));
+        }
+        return bounds;
     }
 
     private static TextureRect CreateIcon(Texture2D texture, int size) => new()
