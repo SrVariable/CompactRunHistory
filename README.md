@@ -7,11 +7,17 @@ scrollable list: every run on one row, so you can skim your history at a glance.
 
 ## What each row shows
 
-- The character, with a green border for wins and a red one for losses.
+- The character with its ascension level, with a green border for wins and a
+  red one for losses.
 - HP, gold, run time and floors reached.
 - Relic and card counts, and the potions held at the end.
 - The path taken through the map, one icon per room.
 - Date, seed, game mode and game version.
+
+> [!NOTE]
+> In multiplayer runs every player's portrait is shown, and the stats are those
+> of the local player. Click another portrait to see that player's HP, gold,
+> relics, cards and potions instead.
 
 Click a row to open that run in the game's own run history screen. Going back
 returns you to the compact list, scrolled to the run you were looking at.
