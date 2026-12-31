@@ -191,6 +191,12 @@ public class NCompactRunHistory : NSubmenu
         }
     }
 
+    public override void OnSubmenuClosed()
+    {
+        base.OnSubmenuClosed();
+        _screenContents.InstantlyScrollToTop();
+    }
+
     private void ScrollIntoView(Control row)
     {
         float viewportHeight = _list.GetParent<Control>().Size.Y;

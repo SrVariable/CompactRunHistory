@@ -1,7 +1,7 @@
 {
   "title": "Compact Run History",
   "visibility": "public",
-  "changeNote": "v0.1.0 - Initial release",
+  "changeNote": "v0.2.1 - Reopening the Compact Run History starts from the most recent run",
   "tags": ["qol"],
   "dependencies": [],
   "contentDescriptors": []
