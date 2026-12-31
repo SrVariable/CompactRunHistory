@@ -7,11 +7,18 @@ namespace CompactRunHistory.Data;
 public class RunHistoryLoader
 {
     private readonly List<string> _names;
+    private readonly Func<string, CompactRun?> _load;
     private int _nextIndex;
 
-    public RunHistoryLoader()
+    public RunHistoryLoader() : this(ModHelper.GetRunHistoryNames(), TryLoad)
     {
-        _names = ModHelper.GetRunHistoryNames().Reverse().ToList();
+    }
+
+    // Tests pass their own names and loader because ModHelper needs the running game.
+    internal RunHistoryLoader(IEnumerable<string> oldestFirstNames, Func<string, CompactRun?> load)
+    {
+        _names = oldestFirstNames.Reverse().ToList();
+        _load = load;
     }
 
     public bool HasMore => _nextIndex < _names.Count;
@@ -30,7 +37,7 @@ public class RunHistoryLoader
         int end = Math.Min(_nextIndex + count, _names.Count);
         for (; _nextIndex < end; _nextIndex++)
         {
-            if (TryLoad(_names[_nextIndex]) is { } run)
+            if (_load(_names[_nextIndex]) is { } run)
             {
                 runs.Add(run);
             }

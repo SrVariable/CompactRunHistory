@@ -23,8 +23,13 @@ public sealed record CompactPlayer(
     public static CompactPlayer FromHistory(RunHistory history, RunHistoryPlayer player)
     {
         CharacterModel character = SaveUtil.CharacterOrDeprecated(player.Character);
+        return FromHistory(history, player, character.StartingHp, character.StartingGold);
+    }
 
-        var (hp, maxHp, gold) = (character.StartingHp, character.StartingHp, character.StartingGold);
+    // Tests pass the starting values because resolving the character needs the game's model database.
+    internal static CompactPlayer FromHistory(RunHistory history, RunHistoryPlayer player, int startingHp, int startingGold)
+    {
+        var (hp, maxHp, gold) = (startingHp, startingHp, startingGold);
         if (history.MapPointHistory.LastOrDefault()?.LastOrDefault() is { } lastPoint)
         {
             PlayerMapPointHistoryEntry stats = lastPoint.GetEntry(player.Id);
@@ -63,13 +68,21 @@ public sealed record CompactRun(
 {
     public bool IsMultiplayer => Players.Count > 1;
 
-    public static CompactRun FromHistory(string fileName, RunHistory history)
+    public static CompactRun FromHistory(string fileName, RunHistory history) =>
+        FromHistory(fileName, history, PlatformUtil.GetLocalPlayerId(history.PlatformType), CompactPlayer.FromHistory);
+
+    // Tests pass the local id and player factory because both need the running game (platform, model database).
+    internal static CompactRun FromHistory(
+        string fileName,
+        RunHistory history,
+        ulong localPlayerId,
+        Func<RunHistory, RunHistoryPlayer, CompactPlayer> toPlayer)
     {
-        RunHistoryPlayer local = LocalPlayer(history);
+        RunHistoryPlayer local = history.Players.FirstOrDefault(p => p.Id == localPlayerId) ?? history.Players[0];
         List<CompactPlayer> players = history.Players
             .Where(p => p != local)
             .Prepend(local)
-            .Select(p => CompactPlayer.FromHistory(history, p))
+            .Select(p => toPlayer(history, p))
             .ToList();
 
         List<CompactRoom> path = history.MapPointHistory
@@ -90,12 +103,6 @@ public sealed record CompactRun(
             Seed: history.Seed,
             GameMode: history.GameMode,
             BuildId: history.BuildId);
-    }
-
-    private static RunHistoryPlayer LocalPlayer(RunHistory history)
-    {
-        ulong localId = PlatformUtil.GetLocalPlayerId(history.PlatformType);
-        return history.Players.FirstOrDefault(p => p.Id == localId) ?? history.Players[0];
     }
 
     private static CompactRoom ToRoom(MapPointHistoryEntry point)

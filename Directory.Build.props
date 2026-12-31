@@ -1,0 +1,7 @@
+<Project>
+  <!-- Shared by the mod and its tests so both resolve the same game assemblies. -->
+  <PropertyGroup>
+    <Sts2GameDir Condition="$(Sts2GameDir) == '' and Exists('$(HOME)/.local/share/Steam/steamapps/common/Slay the Spire 2')">$(HOME)/.local/share/Steam/steamapps/common/Slay the Spire 2</Sts2GameDir>
+    <Sts2DataDir>$(Sts2GameDir)/data_sts2_linuxbsd_x86_64</Sts2DataDir>
+  </PropertyGroup>
+</Project>
