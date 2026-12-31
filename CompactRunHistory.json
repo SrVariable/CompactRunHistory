@@ -3,7 +3,7 @@
     "name": "Compact Run History",
     "author": "SrVariable",
     "description": "Compact, scrollable run history with win/loss rows",
-    "version": "0.1.0",
+    "version": "0.3.0",
     "min_game_version": "0.115.0",
     "has_pck": false,
     "has_dll": true,

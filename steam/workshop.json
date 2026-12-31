@@ -1,7 +1,7 @@
 {
   "title": "Compact Run History",
   "visibility": "public",
-  "changeNote": "v0.2.1 - Reopening the Compact Run History starts from the most recent run",
+  "changeNote": "v0.3.0 - Selecting a player syncs between the Compact Run History and the Run History",
   "tags": ["qol"],
   "dependencies": [],
   "contentDescriptors": []

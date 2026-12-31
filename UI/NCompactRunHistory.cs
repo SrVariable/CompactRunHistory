@@ -26,6 +26,13 @@ public class NCompactRunHistory : NSubmenu
     private static readonly AccessTools.FieldRef<NRunHistory, int> RunIndex =
         AccessTools.FieldRefAccess<NRunHistory, int>("_index");
 
+    private static readonly Action<NRunHistory, NRunHistoryPlayerIcon> SelectPlayer =
+        AccessTools.MethodDelegate<Action<NRunHistory, NRunHistoryPlayerIcon>>(
+            AccessTools.Method(typeof(NRunHistory), "SelectPlayer"));
+
+    private static readonly AccessTools.FieldRef<NRunHistory, NRunHistoryPlayerIcon?> SelectedPlayerIcon =
+        AccessTools.FieldRefAccess<NRunHistory, NRunHistoryPlayerIcon?>("_selectedPlayerIcon");
+
     private static readonly AccessTools.FieldRef<NScrollableContainer, float> TargetScrollY =
         AccessTools.FieldRefAccess<NScrollableContainer, float>("_targetDragPosY");
 
@@ -151,6 +158,20 @@ public class NCompactRunHistory : NSubmenu
         {
             TaskHelper.RunSafely(RefreshAndSelectRun(runHistory, index));
         }
+        ShowPlayerIn(runHistory, entry.SelectedPlayerId);
+    }
+
+    // NOTE(srvariable): Must run after RefreshAndSelectRun, because it loads synchronously and selects the local player, otherwise it would undo this.
+    private static void ShowPlayerIn(NRunHistory runHistory, ulong playerId)
+    {
+        // NOTE(srvariable): Skips icons queued for deletion, because DisplayRun only queues the previous run's icons and a co-op partner has the same id in both runs.
+        NRunHistoryPlayerIcon? icon = runHistory.GetNode("%PlayerIconContainer").GetChildren()
+            .OfType<NRunHistoryPlayerIcon>()
+            .FirstOrDefault(i => !i.IsQueuedForDeletion() && i.Player.Id == playerId);
+        if (icon != null && icon != SelectedPlayerIcon(runHistory))
+        {
+            SelectPlayer(runHistory, icon);
+        }
     }
 
     protected override void OnSubmenuShown()
@@ -181,6 +202,10 @@ public class NCompactRunHistory : NSubmenu
         {
             return;
         }
+        if (SelectedPlayerIcon(runHistory) is { } selectedIcon)
+        {
+            entry.SelectPlayer(selectedIcon.Player.Id);
+        }
         if (loadedMore)
         {
             Callable.From(() => ScrollIntoView(entry)).CallDeferred();
@@ -195,6 +220,10 @@ public class NCompactRunHistory : NSubmenu
     {
         base.OnSubmenuClosed();
         _screenContents.InstantlyScrollToTop();
+        foreach (NCompactRunHistoryEntry entry in _list.GetChildren().OfType<NCompactRunHistoryEntry>())
+        {
+            entry.ResetPlayer();
+        }
     }
 
     private void ScrollIntoView(Control row)

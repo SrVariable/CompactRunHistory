@@ -1,5 +1,6 @@
 using System.Globalization;
 using CompactRunHistory.Data;
+using CompactRunHistory.State;
 using Godot;
 using MegaCrit.Sts2.addons.mega_text;
 using MegaCrit.Sts2.Core.Assets;
@@ -26,9 +27,9 @@ public class NCompactRunHistoryEntry : NButton
     private static readonly Vector2[][] PortraitLayouts =
     [
         [new(0, 0)],
-        [new(0, 0), new(-0.8f, 0)],
-        [new(0, 0.2f), new(-0.65f, -0.1f), new(0.65f, -0.1f)],
-        [new(0, 0.3f), new(-0.65f, 0), new(0.65f, 0), new(0, -0.5f)],
+        [new(0, 0), new(0.8f, 0)],
+        [new(-0.65f, -0.1f), new(0, 0.5f), new(0.65f, -0.1f)],
+        [new(-0.65f, 0), new(0, 0.5f), new(0.65f, 0), new(0, -0.5f)],
     ];
 
     private const int FontSize = 22;
@@ -61,8 +62,12 @@ public class NCompactRunHistoryEntry : NButton
     private Control _counts = null!;
     private StyleBoxFlat _style = null!;
     private Tween? _hoverTween;
+    private PortraitSelection _selection = null!;
+    private List<NRunHistoryPlayerIcon> _portraits = null!;
 
     public string FileName { get; private set; } = "";
+
+    public ulong SelectedPlayerId => _selection.SelectedPlayerId;
 
     public event Action<NCompactRunHistoryEntry>? Clicked;
 
@@ -102,7 +107,8 @@ public class NCompactRunHistoryEntry : NButton
         mainHbox.AddThemeConstantOverride("separation", 24);
         entry._panel.AddChild(mainHbox);
 
-        mainHbox.AddChild(CreatePortrait(run, entry.ShowPlayer));
+        entry._run = run;
+        mainHbox.AddChild(entry.CreatePortrait(run));
 
         var middle = new VBoxContainer
         {
@@ -112,7 +118,6 @@ public class NCompactRunHistoryEntry : NButton
         middle.AddThemeConstantOverride("separation", 10);
         mainHbox.AddChild(middle);
 
-        entry._run = run;
         entry._stats = CreateStats(run, run.Players[0]);
         middle.AddChild(entry._stats);
         entry._counts = CreateCounts(run.Players[0]);
@@ -152,6 +157,38 @@ public class NCompactRunHistoryEntry : NButton
     {
         ConnectSignals();
         FitPanel();
+    }
+
+    public void SelectPlayer(ulong playerId) => UpdateSelection(s => s.SelectPlayer(playerId));
+
+    public void ResetPlayer() => UpdateSelection(s => s.Reset());
+
+    private void UpdateSelection(Func<PortraitSelection, bool> change)
+    {
+        NRunHistoryPlayerIcon previous = _portraits[_selection.SelectedIndex];
+        if (!change(_selection))
+        {
+            return;
+        }
+
+        NRunHistoryPlayerIcon selected = _portraits[_selection.SelectedIndex];
+        previous.Deselect();
+        previous.Scale = Vector2.One * OtherPortraitScale;
+        selected.Select();
+        selected.Scale = Vector2.One * PortraitScale;
+        BringToFront(selected);
+        ShowPlayer(_run.Players[_selection.SelectedIndex]);
+    }
+
+    // NOTE(srvariable): Later children draw on top, so they go in reverse player order with the selected one moved last.
+    private void BringToFront(NRunHistoryPlayerIcon selected)
+    {
+        Node box = selected.GetParent();
+        for (int i = 0; i < _portraits.Count; i++)
+        {
+            box.MoveChild(_portraits[i], _portraits.Count - 1 - i);
+        }
+        box.MoveChild(selected, _portraits.Count - 1);
     }
 
     private void ShowPlayer(CompactPlayer player)
@@ -301,7 +338,7 @@ public class NCompactRunHistoryEntry : NButton
         return text.GetFormattedText();
     }
 
-    private static Control CreatePortrait(CompactRun run, Action<CompactPlayer> showPlayer)
+    private Control CreatePortrait(CompactRun run)
     {
         var box = new Control
         {
@@ -311,48 +348,27 @@ public class NCompactRunHistoryEntry : NButton
 
         List<CompactPlayer> players = run.Players.Take(PortraitLayouts.Length).ToList();
         Vector2[] layout = PortraitLayouts[players.Count - 1];
+        _selection = new PortraitSelection(players.Select(p => p.Player.Id));
 
         List<NRunHistoryPlayerIcon> portraits = players
             .Select((_, i) =>
             {
                 var portrait = PreloadManager.Cache.GetScene(NRunHistoryPlayerIcon.scenePath).Instantiate<NRunHistoryPlayerIcon>();
-                portrait.Scale = Vector2.One * (i == 0 ? PortraitScale : OtherPortraitScale);
+                portrait.Scale = Vector2.One * (i == _selection.SelectedIndex ? PortraitScale : OtherPortraitScale);
                 return portrait;
             })
             .ToList();
-
-        // NOTE(srvariable): Later children draw on top, so they go in reverse player order with the selected one moved last.
-        void BringToFront(NRunHistoryPlayerIcon selected)
-        {
-            for (int i = 0; i < portraits.Count; i++)
-            {
-                box.MoveChild(portraits[i], portraits.Count - 1 - i);
-            }
-            box.MoveChild(selected, portraits.Count - 1);
-        }
 
         for (int i = portraits.Count - 1; i >= 0; i--)
         {
             box.AddChild(portraits[i]);
         }
 
-        NRunHistoryPlayerIcon selected = portraits[0];
+        _portraits = portraits;
         foreach (NRunHistoryPlayerIcon portrait in portraits)
         {
             portrait.Connect(NClickableControl.SignalName.Released, Callable.From<NRunHistoryPlayerIcon>(clicked =>
-            {
-                if (clicked == selected)
-                {
-                    return;
-                }
-                selected.Deselect();
-                selected.Scale = Vector2.One * OtherPortraitScale;
-                clicked.Select();
-                clicked.Scale = Vector2.One * PortraitScale;
-                selected = clicked;
-                BringToFront(clicked);
-                showPlayer(players[portraits.IndexOf(clicked)]);
-            }));
+                UpdateSelection(s => s.Select(portraits.IndexOf(clicked)))));
         }
 
         box.Ready += () =>
@@ -361,7 +377,7 @@ public class NCompactRunHistoryEntry : NButton
             {
                 portraits[i].LoadRun(players[i].Player, run.History);
             }
-            portraits[0].Select();
+            portraits[_selection.SelectedIndex].Select();
 
             Vector2 size = portraits[0].Size;
             // NOTE(srvariable): Every row reserves the space of the widest layout, so the columns after the portrait line up across rows.
